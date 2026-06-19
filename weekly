@@ -1,0 +1,124 @@
+bash
+python3 << 'EOF'
+from PIL import Image, ImageDraw, ImageFont
+
+W        = 1920
+H        = 1080
+MARGIN   = 60
+LEFT_COL = 220
+NON_WORKING = {"Sun"}
+
+BG            = (252, 246, 238)
+PANEL         = (247, 239, 226)
+BORDER        = (210, 190, 165)
+GREEN_FILL    = (198, 239, 206)
+GREEN_OUTLINE = (56, 161, 77)
+GREEN_TEXT    = (30, 120, 50)
+OFF_CELL      = (178, 158, 132)
+SUN_CELL      = (55, 40, 28)
+BROWN_DARK    = (90, 60, 35)
+BROWN_MID     = (148, 112, 75)
+BROWN_MUTED   = (185, 162, 135)
+BLUSH         = (190, 170, 210)
+
+F_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+F_REG  = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+
+roster = {
+    "Jarmaine": {"initials": "J",  "days": {"Sat": "until 6 pm"}},
+    "Verlyn":   {"initials": "V",  "days": {"Tue": None, "Wed": None, "Thu": None, "Fri": None}},
+    "Yao Ming": {"initials": "YM", "days": {"Mon": "until 5 pm", "Tue": "until 5 pm", "Wed": "until 5 pm", "Fri": "until 5 pm"}},
+}
+ph_days = {}
+days = [
+    ("Mon","15 Jun"),("Tue","16 Jun"),("Wed","17 Jun"),
+    ("Thu","18 Jun"),("Fri","19 Jun"),("Sat","20 Jun"),("Sun","21 Jun"),
+]
+
+fnt_title  = ImageFont.truetype(F_BOLD, 48)
+fnt_sub    = ImageFont.truetype(F_REG,  26)
+fnt_day    = ImageFont.truetype(F_BOLD, 30)
+fnt_date   = ImageFont.truetype(F_REG,  20)
+fnt_name   = ImageFont.truetype(F_BOLD, 26)
+fnt_note   = ImageFont.truetype(F_REG,  18)
+fnt_label  = ImageFont.truetype(F_REG,  18)
+fnt_footer = ImageFont.truetype(F_REG,  18)
+
+img  = Image.new("RGB", (W, H), BG)
+draw = ImageDraw.Draw(img)
+
+draw.rounded_rectangle([MARGIN-12, MARGIN-12, W-MARGIN+12, H-MARGIN+12],
+                        radius=28, fill=PANEL, outline=BORDER, width=2)
+
+DAYS_AREA_X = MARGIN + LEFT_COL + 20
+DAYS_AREA_W = W - DAYS_AREA_X - MARGIN
+DAY_W       = DAYS_AREA_W // len(days)
+
+title_y = MARGIN + 20
+draw.text((MARGIN+20, title_y),    "Jun 2026  ·  Week 3",     font=fnt_title,  fill=BROWN_DARK)
+draw.text((MARGIN+20, title_y+58), "15 – 21 June 2026",       font=fnt_sub,    fill=BROWN_MUTED)
+
+leg_x, leg_y = W - MARGIN - 200, title_y + 16
+draw.rounded_rectangle([leg_x-8, leg_y-4, leg_x+168, leg_y+26], radius=6, fill=(235,224,208))
+draw.ellipse([leg_x+4, leg_y+3, leg_x+18, leg_y+17], fill=GREEN_OUTLINE)
+draw.text((leg_x+26, leg_y+1), "Working", font=fnt_label, fill=BROWN_MID)
+
+HEADER_Y = MARGIN + 120
+for i, (day, date) in enumerate(days):
+    cx      = DAYS_AREA_X + i * DAY_W + DAY_W // 2
+    is_off  = day in NON_WORKING
+    day_col = BROWN_MUTED if is_off else BROWN_DARK
+    bb = draw.textbbox((0,0), day, font=fnt_day)
+    draw.text((cx-(bb[2]-bb[0])//2, HEADER_Y), day, font=fnt_day, fill=day_col)
+    bb2 = draw.textbbox((0,0), date, font=fnt_date)
+    draw.text((cx-(bb2[2]-bb2[0])//2, HEADER_Y+38), date, font=fnt_date, fill=BROWN_MUTED)
+
+div_y = HEADER_Y + 108
+draw.line([(DAYS_AREA_X, div_y), (W-MARGIN, div_y)], fill=BORDER, width=2)
+
+remaining_h = H - MARGIN - div_y - 60
+ROW_H = remaining_h // len(roster)
+
+persons = list(roster.items())
+for row_i, (name, info) in enumerate(persons):
+    row_y = div_y + 12 + row_i * ROW_H
+    AV = 64
+    av_x = MARGIN + 20
+    av_y = row_y + ROW_H // 2 - AV // 2
+    draw.ellipse([av_x, av_y, av_x+AV, av_y+AV], fill=BLUSH)
+    bb = draw.textbbox((0,0), info["initials"], font=fnt_name)
+    tw, th = bb[2]-bb[0], bb[3]-bb[1]
+    draw.text((av_x+AV//2-tw//2, av_y+AV//2-th//2-1), info["initials"], font=fnt_name, fill=(255,255,255))
+    draw.text((av_x+AV+16, av_y+AV//2-13), name, font=fnt_name, fill=BROWN_DARK)
+
+    for i, (day, date) in enumerate(days):
+        cell_x = DAYS_AREA_X + i * DAY_W
+        cell_y = row_y + 10
+        cell_w = DAY_W - 14
+        cell_h = ROW_H - 22
+        cx = cell_x + cell_w // 2
+        cy = cell_y + cell_h // 2
+        is_off = day in NON_WORKING
+        is_working = day in info["days"]
+
+        if is_off:
+            draw.rounded_rectangle([cell_x, cell_y, cell_x+cell_w, cell_y+cell_h], radius=14, fill=SUN_CELL)
+        elif is_working:
+            note = info["days"][day]
+            ck_x = cx - 12
+            ck_y = cy - 8 - (16 if note else 0)
+            draw.rounded_rectangle([cell_x, cell_y, cell_x+cell_w, cell_y+cell_h], radius=14, fill=GREEN_FILL, outline=GREEN_OUTLINE, width=3)
+            draw.line([(ck_x, ck_y+12),(ck_x+9, ck_y+21),(ck_x+25, ck_y)], fill=GREEN_TEXT, width=3)
+            if note:
+                bb = draw.textbbox((0,0), note, font=fnt_note)
+                draw.text((cx-(bb[2]-bb[0])//2, ck_y+30), note, font=fnt_note, fill=GREEN_TEXT)
+        else:
+            draw.rounded_rectangle([cell_x, cell_y, cell_x+cell_w, cell_y+cell_h], radius=14, fill=OFF_CELL)
+
+    if row_i < len(persons) - 1:
+        draw.line([(MARGIN+12, row_y+ROW_H-4),(W-MARGIN-12, row_y+ROW_H-4)], fill=BORDER, width=1)
+
+draw.text((MARGIN+20, H-MARGIN-24), "Weekly Roster  ·  Part-timers", font=fnt_footer, fill=BROWN_MUTED)
+img.save("/mnt/user-data/outputs/roster_jun_w3.png")
+print("Done")
+EOF
